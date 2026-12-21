@@ -75,7 +75,7 @@ Dùng eager loading (`with()`, `withCount()`), và bật `preventLazyLoading` đ
 - Lỗi trả về theo một cấu trúc JSON thống nhất.
 
 **Bạn test thế nào?**
-Có 84 test:
+Có 85 test:
 - Feature test gọi API và trang web giống như người dùng thật.
 - Unit test cho máy trạng thái đơn hàng, cách tính mã giảm giá và phí vận chuyển.
 
@@ -97,7 +97,7 @@ github.com/long1511/LaraShop
   (SELECT ... FOR UPDATE) to prevent overselling and coupon over-use.
 - Modelled orders as a state machine with audit log; cancelling restores
   stock and coupon usage.
-- 84 PHPUnit tests run on SQLite and MySQL in GitHub Actions; Docker image.
+- 85 PHPUnit tests run on SQLite and MySQL in GitHub Actions; Docker image.
 ```
 
 ## 5. Việc nên tự làm thêm (để dự án là của bạn)

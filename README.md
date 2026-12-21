@@ -3,7 +3,7 @@
 ![CI](https://github.com/long1511/LaraShop/actions/workflows/ci.yml/badge.svg)
 ![PHP](https://img.shields.io/badge/PHP-8.4-777BB4)
 ![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20)
-![Tests](https://img.shields.io/badge/tests-84_passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-85_passing-brightgreen)
 
 An online electronics store built with **Laravel 13** and **MySQL**: a versioned **REST API** (token auth with
 Sanctum, role-based authorization), a server-rendered **Blade storefront** and a **back office**.
@@ -36,7 +36,7 @@ row locks, so stock can never go negative and a limited coupon can never be over
 | Authorization | Roles (enum), `role:` middleware, Policies |
 | API | Versioned `/api/v1`, FormRequest validation, API Resources, consistent JSON errors |
 | Views | Blade + hand-written CSS (no build step) |
-| Testing | PHPUnit: 84 tests (feature + unit), run on SQLite **and** MySQL in CI |
+| Testing | PHPUnit: 85 tests (feature + unit), run on SQLite **and** MySQL in CI |
 | Quality | Laravel Pint, GitHub Actions, Docker image smoke-tested in CI |
 
 ---
