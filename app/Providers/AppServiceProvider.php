@@ -41,8 +41,8 @@ class AppServiceProvider extends ServiceProvider
             $view->with('cartCount', $user ? (int) $user->cartItems()->sum('quantity') : 0);
         });
 
-        Paginator::defaultView('pagination::default');
-        Paginator::defaultSimpleView('pagination::simple-default');
+        // Own pagination markup (styled in public/css/app.css), independent of framework view names
+        Paginator::defaultView('partials.pagination');
 
         Blade::directive('vnd', fn (string $expression) => '<?php echo e('.Money::class."::format({$expression})); ?>");
     }
