@@ -7,6 +7,9 @@ use App\Models\Coupon;
 use Carbon\CarbonImmutable;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Uses the Laravel test case: datetime casts need a database connection for the date format.
+ */
 class CouponTest extends TestCase
 {
     private function coupon(array $attributes): Coupon
