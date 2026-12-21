@@ -5,7 +5,7 @@ namespace Tests\Unit;
 use App\Enums\CouponType;
 use App\Models\Coupon;
 use Carbon\CarbonImmutable;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 /**
  * Uses the Laravel test case: datetime casts need a database connection for the date format.
