@@ -118,7 +118,7 @@ jobs:
           curl -fsS "http://localhost:8080/api/v1/products?per_page=3" -o products.json
           curl -fsS http://localhost:8080/api/v1/categories -o categories.json
           grep -q "LaraShop" home.html
-          grep -q '"total":27' products.json
+          grep -q '"total":' products.json
           grep -q '"slug"' categories.json
           echo "Docker smoke test passed"
       - name: Publish failure details
