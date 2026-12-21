@@ -1,58 +1,209 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# LaraShop: E-commerce REST API & Storefront (Laravel 13)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+![CI](https://github.com/long1511/LaraShop/actions/workflows/ci.yml/badge.svg)
+![PHP](https://img.shields.io/badge/PHP-8.4-777BB4)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20)
+![Tests](https://img.shields.io/badge/tests-84_passing-brightgreen)
 
-## About Laravel
+An online electronics store built with **Laravel 13** and **MySQL**: a versioned **REST API** (token auth with
+Sanctum, role-based authorization), a server-rendered **Blade storefront** and a **back office**.
+The focus is on correct business logic under concurrency: checkout runs in a single database transaction with
+row locks, so stock can never go negative and a limited coupon can never be over-redeemed.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Features
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+**Customers**
+- Register / log in (API token or web session), product catalog with search, category, price filters and sorting
+- Cart with stock checks, coupon preview, free-shipping threshold
+- Checkout (COD or bank transfer), order history, cancel while the order is still pending
+- Confirmation email sent by a queued listener
 
-## Learning Laravel
+**Back office** (admin + staff)
+- Dashboard: revenue, average order value, orders by status, revenue per day, best sellers, low stock
+- Product, category and coupon management
+- Order processing through a status workflow with a full audit trail
+- Admin-only: user list and role management
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Tech stack
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| Area | Choice |
+| --- | --- |
+| Framework | Laravel 13, PHP 8.4 |
+| Database | MySQL 8 (SQLite for local dev and fast tests) |
+| Auth | Laravel Sanctum (API tokens) + session auth for the web UI |
+| Authorization | Roles (enum), `role:` middleware, Policies |
+| API | Versioned `/api/v1`, FormRequest validation, API Resources, consistent JSON errors |
+| Views | Blade + hand-written CSS (no build step) |
+| Testing | PHPUnit: 84 tests (feature + unit), run on SQLite **and** MySQL in CI |
+| Quality | Laravel Pint, GitHub Actions, Docker image smoke-tested in CI |
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+---
 
-## Agentic Development
+## Architecture
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+app/
+├── Enums/            UserRole, OrderStatus (state machine), PaymentMethod, CouponType
+├── Exceptions/       BusinessRuleException → 422 JSON / flash message
+├── Http/
+│   ├── Controllers/Api/V1/        REST API (customer + Admin/)
+│   ├── Controllers/Web/           Blade storefront + Admin/
+│   ├── Middleware/EnsureUserHasRole.php
+│   ├── Requests/                  validation (FormRequest)
+│   └── Resources/                 JSON shape (API Resources)
+├── Models/           Eloquent models + query scopes
+├── Policies/         OrderPolicy, ProductPolicy
+└── Services/         CartService, CheckoutService, OrderService, CouponService, PricingService, DashboardService
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+**Thin controllers, business logic in services.** The API and the web UI call the same services, so a rule
+(e.g. "cannot sell more than the stock") is written once and enforced everywhere.
 
-## Contributing
+### Database
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```mermaid
+erDiagram
+    users ||--o{ orders : places
+    users ||--o{ cart_items : has
+    categories ||--o{ products : contains
+    products ||--o{ cart_items : "in"
+    products ||--o{ order_items : "sold as"
+    orders ||--|{ order_items : contains
+    orders ||--o{ order_status_logs : "audit trail"
+    coupons ||--o{ orders : "applied to"
+```
 
-## Code of Conduct
+- Money is stored as **integer VND** (no floating point rounding).
+- `order_items` keeps a **snapshot** of name, SKU and price: changing a product later never alters past orders.
+- Indexes follow the real queries: `(is_active, category_id)`, `(is_active, price)`, `(user_id, created_at)`, `(status, created_at)`.
+- `cart_items (user_id, product_id)` is unique: adding the same product again increases the quantity.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Checkout: consistency under concurrency
 
-## Security Vulnerabilities
+`CheckoutService::placeOrder()` runs in one transaction:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+1. Lock the products in the cart with `SELECT ... FOR UPDATE`, **always in id order** (prevents deadlocks).
+2. Re-check status, stock and current price against the locked rows (the cart may be stale).
+3. Lock and validate the coupon (active, dates, usage limit, minimum order).
+4. Create the order and line items, decrement stock, increment `sold_count` and coupon usage, clear the cart.
+5. Dispatch `OrderPlaced` **after commit** → queued email.
+
+Any failure rolls everything back. Cancelling an order (`OrderService`) restores stock and coupon usage in the same way.
+
+### Order status workflow
+
+```
+pending ──► confirmed ──► shipping ──► completed
+   │            │
+   └────────────┴──► cancelled
+```
+
+Transitions are defined in the `OrderStatus` enum; invalid ones return `422`. Every change is logged with who made it.
+
+### Security
+
+- Passwords hashed (bcrypt); generic login error (no account enumeration); login rate limited to 5/min per email + IP.
+- `role` is **not mass assignable**: registering with `"role": "admin"` still creates a customer (tested).
+- Customers can only see and cancel their own orders (Policies); staff cannot delete products or manage users.
+- All input validated with FormRequests; Eloquent bindings everywhere (no raw SQL with user input).
+- Orders are addressed by a random public code (`LS261221-7K2QXM`), not by sequential ids.
+- In non-production, **lazy loading throws**: any N+1 query fails the test suite.
+
+---
+
+## REST API
+
+Base URL: `/api/v1` · Auth: `Authorization: Bearer <token>` · All responses are JSON.
+
+| Method | Endpoint | Access | Description |
+| --- | --- | --- | --- |
+| POST | `/auth/register` | public | Create a customer account, returns a token |
+| POST | `/auth/login` | public (5/min) | Returns a token |
+| POST | `/auth/logout` | user | Revoke the current token |
+| GET | `/auth/me` | user | Current user |
+| GET | `/categories` | public | Categories with product counts (cached) |
+| GET | `/products` | public | `q, category, min_price, max_price, in_stock, sort, per_page` |
+| GET | `/products/{slug}` | public | Product detail |
+| GET | `/cart` | user | Cart with totals; `?coupon_code=` to preview a discount |
+| POST | `/cart/items` | user | `{product_id, quantity}` |
+| PATCH | `/cart/items/{product}` | user | `{quantity}` (0 removes) |
+| DELETE | `/cart/items/{product}` · `/cart` | user | Remove one line / clear |
+| POST | `/orders` | user (10/min) | Checkout |
+| GET | `/orders` · `/orders/{code}` | user | Own orders |
+| POST | `/orders/{code}/cancel` | owner | Cancel a pending order |
+| GET | `/admin/dashboard?days=7\|30\|90` | staff | Statistics |
+| CRUD | `/admin/products`, `/admin/categories`, `/admin/coupons` | staff (delete product: admin) | Catalog management |
+| GET | `/admin/orders?status=&q=&from=&to=` | staff | Search orders |
+| PATCH | `/admin/orders/{code}/status` | staff | `{status, note}` |
+| GET / PATCH | `/admin/users`, `/admin/users/{id}/role` | admin | User and role management |
+
+**Errors:** `401` unauthenticated · `403` forbidden · `404` not found · `422` validation or business rule
+(`{"message": "...", "errors": {...}}`) · `429` rate limited.
+
+```bash
+# Example
+TOKEN=$(curl -s -X POST localhost:8000/api/v1/auth/login -H 'Accept: application/json' \
+  -d email=customer@larashop.test -d password=password123 | jq -r .token)
+curl -s -X POST localhost:8000/api/v1/cart/items -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' \
+  -d product_id=1 -d quantity=2
+```
+
+---
+
+## Getting started
+
+### Local (PHP 8.3+ and Composer)
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --seed
+php artisan serve          # http://localhost:8000
+```
+
+### Docker (MySQL)
+
+```bash
+export APP_KEY="base64:$(openssl rand -base64 32)"
+docker compose up --build  # http://localhost:8000
+```
+
+### Demo accounts (password `password123`)
+
+| Email | Role |
+| --- | --- |
+| `admin@larashop.test` | Admin |
+| `staff@larashop.test` | Staff |
+| `customer@larashop.test` | Customer |
+
+Coupons: `WELCOME10` (10%, max 200,000₫), `GIAM50K` (50,000₫ off orders from 500,000₫).
+
+---
+
+## Tests
+
+```bash
+php artisan test
+```
+
+| Suite | Covers |
+| --- | --- |
+| `Api/AuthTest` | Register, privilege escalation attempt, login, generic errors, rate limit, logout |
+| `Api/CatalogTest` | Filters, sorting, pagination, inactive products hidden, cache invalidation |
+| `Api/CartTest` | Quantities, stock limit, privacy between users, shipping threshold, coupon preview |
+| `Api/CheckoutTest` | Stock and cart updates, price snapshot, stale stock rollback, coupons (percent, fixed, expired, exhausted) |
+| `Api/OrderTest` | Ownership, staff access, cancel + restock |
+| `Api/Admin/*` | Roles and policies, product/category/coupon management, status workflow, dashboard figures |
+| `Web/*` | Full purchase flow in the browser, admin forms, access control |
+| `Unit/*` | Status transitions, coupon maths, pricing rules, money formatting |
+
+CI runs the suite on **SQLite and MySQL 8.4**, seeds the demo data on MySQL, checks code style with Pint,
+then builds the Docker image and smoke-tests it.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT
