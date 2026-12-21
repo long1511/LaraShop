@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.db }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mysql]
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: larashop
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+
+    env:
+      DB_CONNECTION: ${{ matrix.db }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: ${{ matrix.db == 'mysql' && 'larashop' || ':memory:' }}
+      DB_USERNAME: root
+      DB_PASSWORD: root
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_sqlite, pdo_mysql, bcmath
+          coverage: none
+
+      - name: Install dependencies
+        run: |
+          set -o pipefail
+          composer install --no-interaction --no-progress --prefer-dist 2>&1 | tee composer.log
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run tests
+        run: |
+          set -o pipefail
+          php artisan test 2>&1 | tee tests.log
+
+      - name: Migrate and seed demo data (MySQL)
+        if: matrix.db == 'mysql'
+        run: |
+          set -o pipefail
+          php artisan migrate:fresh --seed --force 2>&1 | tee seed.log
+
+      - name: Publish failure details
+        if: failure()
+        run: |
+          python3 .github/scripts/annotate.py composer.log "composer"
+          python3 .github/scripts/annotate.py tests.log "tests-${{ matrix.db }}"
+          python3 .github/scripts/annotate.py seed.log "seed"
+
+  lint:
+    name: Code style (Pint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist --no-scripts
+      - name: Pint
+        run: |
+          set -o pipefail
+          vendor/bin/pint --test -v 2>&1 | tee pint.log
+      - name: Publish failure details
+        if: failure()
+        run: python3 .github/scripts/annotate.py pint.log "pint"
