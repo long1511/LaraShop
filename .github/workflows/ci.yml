@@ -48,6 +48,7 @@ jobs:
           coverage: none
 
       - name: Install dependencies
+        id: composer
         run: |
           set -o pipefail
           composer install --no-interaction --no-progress --prefer-dist 2>&1 | tee composer.log
@@ -58,11 +59,13 @@ jobs:
           php artisan key:generate
 
       - name: Run tests
+        id: tests
         run: |
           set -o pipefail
           php artisan test 2>&1 | tee tests.log
 
       - name: Migrate and seed demo data (MySQL)
+        id: seed
         if: matrix.db == 'mysql'
         run: |
           set -o pipefail
@@ -71,9 +74,10 @@ jobs:
       - name: Publish failure details
         if: failure()
         run: |
-          python3 .github/scripts/annotate.py composer.log "composer"
-          python3 .github/scripts/annotate.py tests.log "tests-${{ matrix.db }}"
-          python3 .github/scripts/annotate.py seed.log "seed"
+          [ "${{ steps.composer.outcome }}" = "failure" ] && python3 .github/scripts/annotate.py composer.log "composer"
+          [ "${{ steps.tests.outcome }}" = "failure" ] && python3 .github/scripts/annotate.py tests.log "tests-${{ matrix.db }}"
+          [ "${{ steps.seed.outcome }}" = "failure" ] && python3 .github/scripts/annotate.py seed.log "seed"
+          true
 
   lint:
     name: Code style (Pint)
