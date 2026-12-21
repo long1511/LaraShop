@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class CatalogTest extends TestCase
@@ -83,6 +84,24 @@ class CatalogTest extends TestCase
 
         $this->getJson('/api/v1/products/old-phone')->assertNotFound()->assertJsonPath('message', 'Không tìm thấy tài nguyên.');
         $this->getJson('/api/v1/products/does-not-exist')->assertNotFound();
+    }
+
+    /**
+     * Regression: models cached in a serialising store came back as __PHP_Incomplete_Class
+     * (HTTP 500 in production, found by the Docker smoke test). Tests normally use the
+     * in-memory "array" store, which never serialises, so this one forces the file store.
+     */
+    public function test_categories_survive_a_serialising_cache_store(): void
+    {
+        config(['cache.default' => 'file']);
+        Cache::store('file')->forget(Category::CACHE_KEY);
+        Product::factory()->for(Category::factory()->create(['name' => 'Laptop']))->create();
+
+        $this->getJson('/api/v1/categories')->assertOk();
+        $this->getJson('/api/v1/categories')->assertOk()->assertJsonPath('data.0.name', 'Laptop')->assertJsonPath('data.0.products_count', 1);
+        $this->get('/')->assertOk()->assertSee('Laptop');
+
+        Cache::store('file')->forget(Category::CACHE_KEY);
     }
 
     public function test_categories_are_cached_and_the_cache_is_invalidated_on_change(): void

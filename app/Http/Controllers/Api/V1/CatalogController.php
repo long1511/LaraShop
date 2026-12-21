@@ -9,18 +9,12 @@ use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\Cache;
 
 class CatalogController extends Controller
 {
     public function categories(): AnonymousResourceCollection
     {
-        $categories = Cache::remember(Category::CACHE_KEY, now()->addHour(), fn () => Category::query()
-            ->withCount(['products' => fn ($q) => $q->where('is_active', true)])
-            ->orderBy('name')
-            ->get());
-
-        return CategoryResource::collection($categories);
+        return CategoryResource::collection(Category::cachedWithProductCounts());
     }
 
     /**

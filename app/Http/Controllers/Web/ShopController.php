@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class ShopController extends Controller
@@ -29,10 +28,7 @@ class ShopController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        $categories = Cache::remember(Category::CACHE_KEY, now()->addHour(), fn () => Category::query()
-            ->withCount(['products' => fn ($q) => $q->where('is_active', true)])
-            ->orderBy('name')
-            ->get());
+        $categories = Category::cachedWithProductCounts();
 
         return view('shop.index', compact('products', 'categories', 'filters'));
     }
