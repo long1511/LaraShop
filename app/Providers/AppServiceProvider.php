@@ -35,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
         // Checkout is expensive (row locks): 10 per minute per user
         RateLimiter::for('checkout', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
 
+        // Payment webhooks come from the provider's servers: generous, but still bounded per IP
+        RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
+
         // Cart badge in the header: one cheap SUM query, only for signed-in users
         View::composer('layouts.app', function (ViewInstance $view) {
             $user = auth()->user();

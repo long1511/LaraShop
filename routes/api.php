@@ -18,6 +18,10 @@ Route::prefix('v1')->name('api.')->group(function () {
     Route::get('products', [V1\CatalogController::class, 'products'])->name('products.index');
     Route::get('products/{slug}', [V1\CatalogController::class, 'product'])->name('products.show');
 
+    // Payment provider callbacks: authenticated by their signature, not by a user token
+    Route::post('payments/webhooks/{provider}', V1\PaymentWebhookController::class)
+        ->middleware('throttle:webhooks')->whereAlpha('provider')->name('payments.webhook');
+
     // Signed-in customers
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('auth/logout', [V1\AuthController::class, 'logout'])->name('auth.logout');
@@ -33,6 +37,8 @@ Route::prefix('v1')->name('api.')->group(function () {
         Route::post('orders', [V1\OrderController::class, 'store'])->middleware('throttle:checkout')->name('orders.store');
         Route::get('orders/{order}', [V1\OrderController::class, 'show'])->name('orders.show');
         Route::post('orders/{order}/cancel', [V1\OrderController::class, 'cancel'])->name('orders.cancel');
+        Route::post('orders/{order}/payments', [V1\PaymentController::class, 'store'])
+            ->middleware('throttle:checkout')->name('orders.payments.store');
 
         // Back office: admin + staff
         Route::prefix('admin')->name('admin.')->middleware('role:admin,staff')->group(function () {
@@ -48,6 +54,7 @@ Route::prefix('v1')->name('api.')->group(function () {
             Route::middleware('role:admin')->group(function () {
                 Route::get('users', [Admin\UserController::class, 'index'])->name('users.index');
                 Route::patch('users/{user}/role', [Admin\UserController::class, 'updateRole'])->name('users.role');
+                Route::post('payments/{payment}/refunds', [Admin\RefundController::class, 'store'])->name('payments.refunds.store');
             });
         });
     });

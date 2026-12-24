@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,11 +13,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Order extends Model
 {
     protected $fillable = [
-        'code', 'user_id', 'status', 'payment_method',
+        'code', 'user_id', 'status', 'payment_method', 'payment_status',
         'subtotal', 'discount_total', 'shipping_fee', 'total',
         'coupon_id', 'coupon_code',
         'shipping_name', 'shipping_phone', 'shipping_address', 'note',
         'cancelled_at', 'completed_at',
+    ];
+
+    protected $attributes = [
+        'payment_status' => 'unpaid',
     ];
 
     protected function casts(): array
@@ -24,6 +29,7 @@ class Order extends Model
         return [
             'status' => OrderStatus::class,
             'payment_method' => PaymentMethod::class,
+            'payment_status' => OrderPaymentStatus::class,
             'subtotal' => 'integer',
             'discount_total' => 'integer',
             'shipping_fee' => 'integer',
@@ -52,6 +58,11 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderBy('id');
     }
 
     public function statusLogs(): HasMany

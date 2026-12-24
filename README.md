@@ -17,8 +17,22 @@ row locks, so stock can never go negative and a limited coupon can never be over
 **Customers**
 - Register / log in (API token or web session), product catalog with search, category, price filters and sorting
 - Cart with stock checks, coupon preview, free-shipping threshold
-- Checkout (COD or bank transfer), order history, cancel while the order is still pending
+- Checkout (COD, bank transfer or **online payment**), order history, cancel while the order is still pending
 - Confirmation email sent by a queued listener
+
+**Payments** (online orders)
+- `POST /api/v1/orders/{code}/payments` opens a hosted checkout. An `Idempotency-Key` header is required:
+  a retried request returns the same payment instead of charging twice
+- Gateway webhooks (`POST /api/v1/payments/webhooks/{provider}`) are verified with HMAC-SHA256 over
+  `timestamp.body`, rejected when older than 5 minutes, and stored in a `payment_events` inbox with a unique
+  `(provider, event_id)` key, so a redelivered event is applied exactly once
+- The captured amount and currency must match the payment; out-of-order events cannot undo a success;
+  money arriving for a cancelled order is flagged for refund
+- Admin refunds (partial or full, idempotent, never more than was captured) under a row lock
+- `php artisan payments:reconcile settlement.csv --date=YYYY-MM-DD` compares the provider's settlement file with
+  captured payments: missing on either side and amount mismatches; a cache lock stops overlapping runs
+- One adapter per provider behind a `PaymentGateway` interface (Strategy pattern); a sandbox adapter ships
+  with the project
 
 **Back office** (admin + staff)
 - Dashboard: revenue, average order value, orders by status, revenue per day, best sellers, low stock
@@ -55,7 +69,9 @@ app/
 │   └── Resources/                 JSON shape (API Resources)
 ├── Models/           Eloquent models + query scopes
 ├── Policies/         OrderPolicy, ProductPolicy
-└── Services/         CartService, CheckoutService, OrderService, CouponService, PricingService, DashboardService
+├── Payments/         PaymentGateway interface, gateway manager, Sandbox adapter, webhook DTO
+└── Services/         CartService, CheckoutService, OrderService, CouponService, PricingService, DashboardService,
+                      PaymentService (start, webhook, refund), ReconciliationService
 ```
 
 **Thin controllers, business logic in services.** The API and the web UI call the same services, so a rule

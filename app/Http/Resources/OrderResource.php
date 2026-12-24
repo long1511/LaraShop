@@ -18,6 +18,7 @@ class OrderResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'payment_method' => $this->payment_method->value,
+            'payment_status' => $this->payment_status->value,
             'subtotal' => $this->subtotal,
             'discount_total' => $this->discount_total,
             'shipping_fee' => $this->shipping_fee,

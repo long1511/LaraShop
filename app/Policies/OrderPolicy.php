@@ -18,6 +18,12 @@ class OrderPolicy
         return $order->user_id === $user->id;
     }
 
+    /** Only the buyer pays for their own order. */
+    public function pay(User $user, Order $order): bool
+    {
+        return $order->user_id === $user->id;
+    }
+
     public function updateStatus(User $user, Order $order): bool
     {
         return $user->isStaff();
